@@ -1,12 +1,5 @@
-"""
-Step 2: Detect + track players, project feet to pitch coordinates.
-
-Usage:
-    python track.py --video clip.mp4 --homography homography.json --out tracks.csv --annotate out.mp4
-"""
 import argparse
 import json
-
 import cv2
 import numpy as np
 import pandas as pd
@@ -49,7 +42,7 @@ def main():
         writer = cv2.VideoWriter(args.annotate, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
     model = YOLO(args.model)
-    stream = model.track(source=args.video, classes=[0],  # class 0 = person
+    stream = model.track(source=args.video, classes=[0],  
                          persist=True, tracker=args.tracker, conf=args.conf,
                          imgsz=args.imgsz, stream=True, verbose=False)
 
@@ -59,7 +52,7 @@ def main():
         if r.boxes.id is not None:
             boxes = r.boxes.xyxy.cpu().numpy()
             ids = r.boxes.id.int().cpu().numpy()
-            # foot point = bottom-centre of the box (it lies on the ground plane)
+          
             feet = np.stack([(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]], axis=1)
             pitch = cv2.perspectiveTransform(
                 feet.reshape(-1, 1, 2).astype(np.float64), H).reshape(-1, 2)
