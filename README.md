@@ -19,44 +19,10 @@ clip.mp4 --> YOLOv8 + BoT-SORT tracker --> foot points --> project with that fra
    +--> strategy.py: team shape -> recommendations -> what-if win probability
 ```
 
-| Script | Purpose |
-|---|---|
-| `run_pipeline.py` | **Runs every step for one sequence** and writes `outputs/<sequence>/` |
-| `app.py` | Streamlit dashboard over the outputs |
-| `frames_to_video.py` | Joins the dataset's frames into `clip.mp4` |
-| `homography_per_frame.py` | Fits a pixel -> pitch homography for each frame from labelled pitch lines |
-| `refine_homographies.py` | Rejects inconsistent frames, fills short gaps |
-| `validate_speeds.py` | Checks that the homographies give trustworthy speeds |
-| `track_project.py` | YOLO + tracker, projects each detection to the pitch |
-| `analyze.py` | Smoothing, speeds, distance, sprints, heatmaps |
-| `make_radar.py` | Top-down radar video |
-| `strategy.py` | Game plan: team-shape recommendations and a what-if win probability |
-| `evaluate_yolo.py` | Detection, identity, position and speed accuracy vs ground truth |
-| `diag_lines.py` | Debug helper: which pitch lines are visible per frame |
 
-## Setup
 
-```
-pip install -r requirements.txt
-```
+Dataset (SoccerNet Game State Reconstruction, from Hugging Face)
 
-Dataset (SoccerNet Game State Reconstruction, from Hugging Face):
-
-```python
-from huggingface_hub import snapshot_download
-snapshot_download(repo_id="SoccerNet/SN-GSR-2025", repo_type="dataset",
-                  local_dir="SoccerNet/SN-GSR-2025")
-```
-Unzip `valid.zip` so that `SoccerNet\SN-GSR-2025\valid\SNGS-021\{img1, Labels-GameState.json}` exists.
-
-## Run
-
-```
-python run_pipeline.py --seq-root SoccerNet\SN-GSR-2025\valid --name SNGS-021
-streamlit run app.py --theme.base dark
-```
-Useful options: `--model yolov8n.pt` (faster), `--tracker bytetrack.yaml`, `--smooth-window 35`,
-`--force` (redo finished steps), `--skip-eval`. Finished steps are skipped automatically.
 
 ## Results (sequence SNGS-021, frames 234-749)
 
@@ -88,7 +54,7 @@ switches, referee filtering by a third colour cluster, evaluation on more sequen
 
 ## Game plan and win probability
 
-`strategy.py` (step 9, also run by `run_pipeline.py`) measures each team's shape from the pitch-plane tracks:
+`strategy.py` measures each team's shape from the pitch-plane tracks:
 length, width, back-line height, gaps between lines, share of pitch controlled (nearest-player grid) and
 pressure on the opponent. Measures outside a reference range become recommendations. The recommended changes
 are then applied to the real tracked positions and everything is measured again; the change in the
