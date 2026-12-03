@@ -1,13 +1,3 @@
-"""
-Convert SoccerNet-GSR ground truth (Labels-GameState.json) into tracks.csv
-so analyze.py can produce heatmaps / speed profiles right away.
-
-Pitch coords in GSR are metres with origin at the pitch CENTRE; we shift to a
-top-left origin (105 x 68) to match analyze.py.
-
-Usage:
-    python gt_to_tracks.py --labels SoccerNet\\SN-GSR-2025\\valid\\SNGS-021\\Labels-GameState.json --out tracks.csv
-"""
 import argparse
 import json
 import os
@@ -25,7 +15,6 @@ args = ap.parse_args()
 keep_roles = set(args.roles.split(","))
 d = json.load(open(args.labels))
 
-# image_id -> 0-based frame index (from file name 000001.jpg -> 0)
 frame_of = {im["image_id"]: int(os.path.splitext(im["file_name"])[0]) - 1
             for im in d["images"]}
 
@@ -39,9 +28,9 @@ for a in d["annotations"]:
     f = frame_of[a["image_id"]]
     rows.append(dict(
         frame=f, t=f / args.fps, id=a["track_id"],
-        px=bi["x_center"], py=bi["y"] + bi["h"],          # foot point in image
-        x=bp["x_bottom_middle"] + 52.5,                    # shift to 0..105
-        y=bp["y_bottom_middle"] + 34.0,                    # shift to 0..68
+        px=bi["x_center"], py=bi["y"] + bi["h"],          
+        x=bp["x_bottom_middle"] + 52.5,                  
+        y=bp["y_bottom_middle"] + 34.0,                   
         team={"left": 0, "right": 1}.get(attr.get("team"), -1),
         role=role, jersey=attr.get("jersey"),
         cr=0, cg=0, cb=0,
