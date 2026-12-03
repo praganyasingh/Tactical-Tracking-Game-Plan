@@ -1,9 +1,3 @@
-"""
-Step 3: Clean tracks, compute speed/distance, build heatmaps and speed profiles.
-
-Usage:
-    python analyze.py --tracks tracks.csv --outdir results --min-seconds 3
-"""
 import argparse
 import json
 import os
@@ -17,13 +11,11 @@ from scipy.signal import savgol_filter
 from sklearn.cluster import KMeans
 
 PITCH_L, PITCH_W = 105.0, 68.0
-SPRINT_MS = 25 / 3.6      # 25 km/h in m/s
-MAX_HUMAN_MS = 12.0       # anything above is almost surely a tracking glitch
+SPRINT_MS = 25 / 3.6     
+MAX_HUMAN_MS = 12.0       
 
-
-# ---------- pitch drawing ----------
 def draw_pitch(ax, line="white", bg="#2e7d32"):
-    # axis("off") hides the axes background, so paint the grass as a patch instead
+  
     ax.add_patch(Rectangle((-2, -2), PITCH_L + 4, PITCH_W + 4, fc=bg, ec="none", zorder=-1))
     kw = dict(fill=False, ec=line, lw=1.5)
     ax.add_patch(Rectangle((0, 0), PITCH_L, PITCH_W, **kw))
@@ -35,35 +27,31 @@ def draw_pitch(ax, line="white", bg="#2e7d32"):
         ax.add_patch(Rectangle((x0 if sign == 1 else x0 - 5.5, (PITCH_W - 18.32) / 2),
                                5.5, 18.32, **kw))
     ax.set_xlim(-2, PITCH_L + 2)
-    ax.set_ylim(PITCH_W + 2, -2)  # y down, matches image convention
+    ax.set_ylim(PITCH_W + 2, -2)  
     ax.set_aspect("equal")
     ax.axis("off")
 
-
-# ---------- cleaning ----------
 def clean_track(g, fps, win_target=11):
     """Interpolate short gaps, smooth, compute speed (m/s)."""
     g = g.sort_values("frame").set_index("frame")
     full = g.reindex(range(g.index.min(), g.index.max() + 1))
-    full[["x", "y"]] = full[["x", "y"]].interpolate(limit=int(fps))  # fill <=1s gaps
+    full[["x", "y"]] = full[["x", "y"]].interpolate(limit=int(fps)) 
     full = full.dropna(subset=["x", "y"])
     if len(full) < 11:
         return None
-    win_target = win_target if win_target % 2 else win_target + 1   # must be odd
+    win_target = win_target if win_target % 2 else win_target + 1
     win = min(win_target, len(full) // 2 * 2 - 1)
     full["xs"] = savgol_filter(full["x"], win, 2)
     full["ys"] = savgol_filter(full["y"], win, 2)
     dt = np.diff(full.index.values) / fps
     dist = np.hypot(np.diff(full["xs"]), np.diff(full["ys"]))
     speed = np.r_[0, dist / dt]
-    speed[speed > MAX_HUMAN_MS] = np.nan                  # ID-switch / homography glitch
+    speed[speed > MAX_HUMAN_MS] = np.nan                  
     full["speed"] = pd.Series(speed, index=full.index).interpolate().bfill().values
     full["speed"] = savgol_filter(full["speed"], win, 2).clip(0)
     full["t"] = full.index / fps
     return full.reset_index()
 
-
-# ---------- team clustering ----------
 def assign_teams(df):
     per_id = df.groupby("id")[["cr", "cg", "cb"]].median()
     if len(per_id) < 4:
@@ -71,8 +59,6 @@ def assign_teams(df):
     km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(per_id.values)
     return dict(zip(per_id.index, km.labels_))
 
-
-# ---------- plots ----------
 def heatmap(xs, ys, title, path, sigma=2.5, bin_m=1.0):
     bins = (int(PITCH_L / bin_m), int(PITCH_W / bin_m))
     H, _, _ = np.histogram2d(xs, ys, bins=bins, range=[[0, PITCH_L], [0, PITCH_W]])
@@ -108,7 +94,6 @@ def count_sprints(speed, fps, min_dur=1.0):
             runs += 1
     return runs
 
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tracks", default="tracks.csv")
@@ -122,13 +107,12 @@ def main():
     df = pd.read_csv(args.tracks)
     fps = json.load(open(args.tracks.replace(".csv", "_meta.json")))["fps"]
 
-    # keep points inside the pitch (+ small margin)
     df = df[(df.x.between(-3, PITCH_L + 3)) & (df.y.between(-3, PITCH_W + 3))]
-    # drop short, flickery tracks
+
     keep = df.groupby("id").size()
     df = df[df.id.isin(keep[keep >= args.min_seconds * fps].index)]
 
-    if "team" in df.columns:   # ground-truth labels (gt_to_tracks.py) already carry teams
+    if "team" in df.columns:   
         teams = df.groupby("id")["team"].first().to_dict()
     else:
         teams = assign_teams(df)
@@ -151,7 +135,6 @@ def main():
         speed_profile(c, f"Player #{tid} speed profile",
                       f"{args.outdir}/speed_player_{tid}.png")
 
-    # team-level heatmaps
     for team in sorted(set(teams.values())):
         pts = pd.concat([cleaned[i] for i in cleaned if teams.get(i) == team])
         heatmap(pts["xs"], pts["ys"], f"Team {team} occupancy",
