@@ -1,26 +1,12 @@
-"""
-Does the cleaned homography give trustworthy speeds / distances?
-
-Takes the ground-truth player boxes (image foot points), projects them to the pitch
-with OUR per-frame homographies, and compares per-player distance and top speed
-against the ground-truth pitch positions - same smoothing for both.
-Only frames with status 'good' are used (filled frames are ignored).
-
-Usage:
-    python validate_speeds.py --labels SoccerNet\\SN-GSR-2025\\valid\\SNGS-021\\Labels-GameState.json ^
-        --homographies homographies_clean.json
-"""
 import argparse
 import json
 import os
 from collections import defaultdict
-
 import cv2
 import numpy as np
 from scipy.signal import savgol_filter
 
 MAX_MS = 12.0
-
 
 def smooth_speed(xy, fps):
     """xy: (n,2) metres on consecutive frames -> smoothed positions, speed (m/s)."""
@@ -47,7 +33,6 @@ def main():
     Hs = {int(k): np.array(v) for k, v in hj["H"].items() if v is not None}
     frame_of = {im["image_id"]: int(os.path.splitext(im["file_name"])[0]) - 1 for im in d["images"]}
 
-    # per track: frame -> (gt_xy, proj_xy)
     tr = defaultdict(dict)
     for a in d["annotations"]:
         if (a.get("attributes") or {}).get("role") not in ("player", "goalkeeper"):
