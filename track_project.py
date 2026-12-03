@@ -1,17 +1,5 @@
-"""
-Run YOLO + tracker on the clip and project every detection to the pitch using
-that frame's homography. Writes tracks_yolo.csv in the format analyze.py expects.
-
-Only frames with a trustworthy homography (status 'good') are used; processing
-starts at the first such frame so the uncovered start of the clip is skipped.
-
-Usage:
-    python track_project.py --video clip.mp4 --homographies homographies_clean.json ^
-        --out tracks_yolo.csv --annotate annotated.mp4
-"""
 import argparse
 import json
-
 import cv2
 import numpy as np
 import pandas as pd
@@ -74,7 +62,7 @@ def main():
             break
         r = model.track(frame, persist=True, classes=[0], tracker=args.tracker,
                         conf=args.conf, imgsz=args.imgsz, verbose=False)[0]
-        # the tracker must see every frame, but only frames with a good H produce rows
+        
         if r.boxes.id is not None:
             boxes = r.boxes.xyxy.cpu().numpy()
             ids = r.boxes.id.int().cpu().numpy()
@@ -84,7 +72,7 @@ def main():
                 for box, tid, ft, p in zip(boxes, ids, feet, pitch):
                     cr, cg, cb = torso_color(frame, box)
                     rows.append(dict(frame=fi, t=fi / fps, id=int(tid), px=ft[0], py=ft[1],
-                                     x=p[0] + 52.5, y=p[1] + 34.0,   # centre-origin -> top-left origin
+                                     x=p[0] + 52.5, y=p[1] + 34.0,   
                                      cr=cr, cg=cg, cb=cb))
             if writer is not None:
                 for box, tid in zip(boxes, ids):
