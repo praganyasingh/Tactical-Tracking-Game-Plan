@@ -1,19 +1,9 @@
-"""
-Step 1: Homography calibration.
-Click >=4 known pitch landmarks on the first frame, type each one's real-world
-(x, y) in metres (pitch template: 105 x 68, origin = top-left corner).
-
-Usage:
-    python calibrate.py --video clip.mp4 --out homography.json
-"""
 import argparse
 import json
-
 import cv2
 import numpy as np
 
 clicks = []
-
 
 def on_mouse(event, x, y, flags, param):
     if event == cv2.EVENT_LBUTTONDOWN:
@@ -22,7 +12,6 @@ def on_mouse(event, x, y, flags, param):
         cv2.putText(param, str(len(clicks)), (x + 8, y - 8),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
         cv2.imshow("calibrate", param)
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -57,7 +46,6 @@ def main():
     dst = np.array(pitch_pts, dtype=np.float32)
     H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 3.0)
 
-    # reprojection error sanity check
     proj = cv2.perspectiveTransform(src.reshape(-1, 1, 2), H).reshape(-1, 2)
     err = np.linalg.norm(proj - dst, axis=1)
     print(f"Reprojection error (m): mean={err.mean():.2f}, max={err.max():.2f}")
