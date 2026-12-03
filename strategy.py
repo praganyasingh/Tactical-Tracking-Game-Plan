@@ -1,28 +1,3 @@
-"""
-Step 9: Turn tracking data into a game plan.
-
-For each team this script
-  1. measures its tactical shape from the pitch-plane tracks (length, width, line height,
-     gaps between lines, share of pitch space controlled, pressure on the opponent),
-  2. compares it with reference ranges and writes concrete recommendations,
-  3. re-plays the clip with the recommended changes applied to the real player positions
-     ("what-if") and re-measures the shape,
-  4. converts the before / after shape into an estimated win probability.
-
-Usage:
-    python strategy.py --out-dir outputs/SNGS-021
-
-Writes  <out-dir>/results/strategy_report.json  and  strategy_team{0,1}.png.
-
-IMPORTANT - what the win probability is (and is not)
-  There is no match-outcome data in a single tracked clip, so the model cannot be trained on
-  results. It is a transparent, assumption-based index: each tactical measure is scored 0-1
-  against a reference range, the scores are combined with fixed weights, and the difference
-  between the two teams goes through a logistic curve. The reference ranges, weights and the
-  steepness K below are ASSUMPTIONS (common coaching rules of thumb), not fitted values.
-  Read the result as "how much better does the shape look" - not as a forecast of a real match.
-  To make it a real model, fit the weights on historical match data (future work).
-"""
 import argparse
 import datetime
 import json
@@ -37,31 +12,28 @@ import pandas as pd
 
 PITCH_L, PITCH_W = 105.0, 68.0
 
-# ------------------------------------------------------------------ assumptions (editable)
-BANDS = {                      # reference ranges in metres  (low, high, tolerance for score decay)
-    "length": (30.0, 42.0, 15.0),        # deepest -> highest outfield player
-    "width": (45.0, 58.0, 15.0),         # touchline to touchline spread
-    "line_height": (30.0, 45.0, 20.0),   # distance of the back line from own goal line
-    "line_gap": (8.0, 15.0, 12.0),       # average distance between defence-midfield-attack lines
+
+BANDS = {                   
+    "length": (30.0, 42.0, 15.0),       
+    "width": (45.0, 58.0, 15.0),         
+    "line_height": (30.0, 45.0, 20.0),   
+    "line_gap": (8.0, 15.0, 12.0),       
 }
-PRESS_BEST, PRESS_WORST = 4.0, 13.0      # metres from an opponent to the nearest of our players
-CONTROL_LO, CONTROL_HI = 0.30, 0.70      # pitch-control share that maps to score 0 and 1
+PRESS_BEST, PRESS_WORST = 4.0, 13.0     
+CONTROL_LO, CONTROL_HI = 0.30, 0.70     
 WEIGHTS = {"control": 0.30, "pressure": 0.20, "length": 0.15, "line_gap": 0.15,
            "width": 0.10, "line_height": 0.10}
-K = 4.0                                  # steepness of the logistic curve
-K_RANGE = (2.0, 6.0)                     # used for the uncertainty range
-MIN_PLAYERS = 7                          # per team in a frame, otherwise the frame is skipped
+K = 4.0                                  
+K_RANGE = (2.0, 6.0)                   
+MIN_PLAYERS = 7                          
 MAX_SHIFT_M, LEN_FACTOR_MIN, WID_FACTOR = 10.0, 0.80, (0.85, 1.15)
 
 LABEL = {"length": "Team length", "width": "Team width", "line_height": "Back-line height",
          "line_gap": "Gap between lines", "control": "Pitch control", "pressure": "Pressure on opponent"}
 
-
-# ------------------------------------------------------------------ geometry helpers
 def depth_of(x, d):
     """Distance from the team's own goal line along the pitch (d = +1 if it attacks towards +x)."""
     return x if d > 0 else PITCH_L - x
-
 
 def from_depth(dep, d):
     return dep if d > 0 else PITCH_L - dep
@@ -88,7 +60,7 @@ def frame_metrics(PT, PO, d):
         out["line_height"] = float(od[:4].mean())
         thirds = np.array_split(od, 3)
         out["line_gap"] = float(((thirds[1].mean() - thirds[0].mean()) + (thirds[2].mean() - thirds[1].mean())) / 2)
-    # pitch control on a 5 m grid: which team has the nearest player
+   
     gx, gy = np.meshgrid(np.arange(2.5, PITCH_L, 5.0), np.arange(2.5, PITCH_W, 5.0))
     G = np.c_[gx.ravel(), gy.ravel()]
     dT = np.min(np.linalg.norm(G[:, None, :] - PT[None, :, :], axis=2), axis=1)
@@ -109,7 +81,7 @@ def scores_from(m):
     s = {"control": float(np.clip((m["control"] - CONTROL_LO) / (CONTROL_HI - CONTROL_LO), 0, 1)),
          "pressure": float(np.clip((PRESS_WORST - m["pressure"]) / (PRESS_WORST - PRESS_BEST), 0, 1))}
     for k in ("length", "width", "line_height", "line_gap"):
-        s[k] = band_score(m[k], k) if k in m else 0.5      # unknown -> neutral
+        s[k] = band_score(m[k], k) if k in m else 0.5     
     return s
 
 
@@ -130,7 +102,6 @@ def average(frames, d, which="T"):
     return {k: float(np.mean([r[k] for r in rows if k in r])) for k in keys}
 
 
-# ------------------------------------------------------------------ what-if transforms
 def make_stage(kind, frames, d):
     """Work out the change needed for one recommendation, or None if the measure is already fine."""
     m = average(frames, d)
@@ -140,7 +111,7 @@ def make_stage(kind, frames, d):
         return None
     lo, hi, _ = BANDS[kind]
     v = m[kind]
-    if lo <= v <= hi or (kind == "length" and v < lo):   # a very compact team is not a problem
+    if lo <= v <= hi or (kind == "length" and v < lo):  
         return None
     target = hi if v > hi else lo
     if kind == "length":
@@ -180,8 +151,6 @@ def evaluate(frames, d):
     own, opp = scores_from(average(frames, d, "T")), scores_from(average(frames, d, "O"))
     return own, opp, win_prob(tdi(own), tdi(opp))
 
-
-# ------------------------------------------------------------------ text for recommendations
 def stage_text(st):
     k, v, t = st["kind"], st["before"], st["target"]
     lo, hi, _ = BANDS[k]
@@ -210,13 +179,11 @@ def stage_text(st):
             f"leaving a lot of space behind it.",
             f"Drop the line by about {abs(st['shift']):.0f} m, or add pressure on the ball so the line can stay high safely.")
 
-
-# ------------------------------------------------------------------ player-level notes
 def player_notes(tr, summ, team, fps, d):
     notes = []
     ids = summ[(summ.team == team) & (summ.seconds >= 8)]
     med_depth = tr[tr.team == team].groupby("id").x.median().map(lambda x: depth_of(x, d))
-    ids = ids[~ids.id.map(med_depth).lt(14)]            # keepers stay near their own goal line: not compared
+    ids = ids[~ids.id.map(med_depth).lt(14)]           
     if len(ids) < 3:
         return notes
     med = ids.avg_speed_kmh.median()
@@ -225,7 +192,7 @@ def player_notes(tr, summ, team, fps, d):
             notes.append({"title": f"Low work rate: track #{r.id}",
                           "detail": f"Average speed {r.avg_speed_kmh:.1f} km/h against a team median of {med:.1f} km/h. "
                                     f"Ask for more recovery runs and more movement off the ball."})
-    # two players living in the same zone at the same time
+
     grids, frames_of = {}, {}
     for r in ids.itertuples():
         g = tr[tr.id == r.id]
@@ -238,7 +205,7 @@ def player_notes(tr, summ, team, fps, d):
         for j in range(i + 1, len(keys)):
             a, b = keys[i], keys[j]
             both = len(frames_of[a] & frames_of[b]) / max(1, min(len(frames_of[a]), len(frames_of[b])))
-            if both < 0.6:                     # sequential fragments of one player, not two players
+            if both < 0.6:                   
                 continue
             pairs.append((float(np.minimum(grids[a], grids[b]).sum()), a, b))
     for ov, a, b in sorted(pairs, reverse=True)[:2]:
@@ -249,7 +216,6 @@ def player_notes(tr, summ, team, fps, d):
     return notes
 
 
-# ------------------------------------------------------------------ picture
 def draw_plan(path, PT, PO, PT2, d, title):
     from analyze import draw_pitch
     fig, ax = plt.subplots(figsize=(10.5, 6.8))
@@ -269,8 +235,6 @@ def draw_plan(path, PT, PO, PT2, d, title):
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-
-# ------------------------------------------------------------------ main
 def build_frames(tr, team, step, minp=MIN_PLAYERS):
     """List of (our_xy, opp_xy) for frames where both teams have enough tracked players."""
     frames, labels = [], []
@@ -291,7 +255,7 @@ def priority(pts):
 def team_report(tr, summ, team, d, fps, step, outdir):
     frames, labels = build_frames(tr, team, step)
     minp = MIN_PLAYERS
-    if len(frames) < 30:     # broadcast camera often shows only part of the pitch: relax the player count
+    if len(frames) < 30:    
         f2, l2 = build_frames(tr, team, step, 5)
         if len(f2) > len(frames):
             frames, labels, minp = f2, l2, 5
@@ -313,7 +277,6 @@ def team_report(tr, summ, team, d, fps, step, outdir):
     rep["scores_before"] = {k: round(v, 3) for k, v in own0.items()}
     rep["opponent_scores"] = {k: round(v, 3) for k, v in opp0.items()}
 
-    # combined plan, built stage by stage on the already-changed frames
     stages, cur = [], frames
     for kind in ("length", "width", "line_height"):
         st = make_stage(kind, cur, d)
@@ -359,7 +322,6 @@ def team_report(tr, summ, team, d, fps, step, outdir):
         rep["summary"] = "The team shape is inside all reference ranges; no change recommended from this clip."
     rep["player_notes"] = player_notes(tr, summ, team, fps, d)
 
-    # picture of the busiest frame
     idx = int(np.argmax([len(a) + len(b) for a, b in frames]))
     PT, PO = frames[idx]
     PT2 = apply_all([frames[idx]], d, stages)[0][0] if stages else PT
@@ -410,7 +372,7 @@ def main():
 
     if args.team0_attacks == "auto":
         mx0, mx1 = tr[tr.team == 0].x.mean(), tr[tr.team == 1].x.mean()
-        d0 = 1 if mx0 < mx1 else -1          # the team standing nearer x=0 defends that goal
+        d0 = 1 if mx0 < mx1 else -1          
     else:
         d0 = 1 if args.team0_attacks == "right" else -1
     dirs = {0: d0, 1: -d0}
