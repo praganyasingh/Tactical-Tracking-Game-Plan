@@ -1,15 +1,3 @@
-"""
-Evaluate the YOLO-based pipeline against the SoccerNet-GSR ground truth.
-
-Per frame, detections (projected to the pitch) are matched to ground-truth players
-with the Hungarian algorithm (max distance --match-dist metres). Reports
-detection recall/precision, position error, ID switches, and per-track distance /
-top-speed error versus the true player each track follows.
-
-Usage:
-    python evaluate_yolo.py --labels SoccerNet\\SN-GSR-2025\\valid\\SNGS-021\\Labels-GameState.json ^
-        --tracks tracks_yolo.csv
-"""
 import argparse
 import json
 import os
@@ -22,7 +10,6 @@ from scipy.signal import savgol_filter
 from scipy.spatial.distance import cdist
 
 MAX_MS = 12.0
-
 
 def smooth_speed(xy, fps, win_target=11):
     n = len(xy)
@@ -64,7 +51,7 @@ def main():
     gt = gt[gt.frame.isin(frames)]
 
     gt_by = {f: g for f, g in gt.groupby("frame")}
-    matches = []                                   # (frame, yolo_id, gt_id, dist)
+    matches = []                                  
     for f, D in tr.groupby("frame"):
         G = gt_by.get(f)
         if G is None or G.empty:
@@ -85,7 +72,7 @@ def main():
         raise SystemExit("No matches - check that tracks and labels use the same pitch coordinates")
     print(f"POSITION    matched error median {M.dist.median():.2f} m   90th {M.dist.quantile(0.9):.2f} m")
 
-    # ID switches: for each true player, how often does the matched YOLO id change over time
+  
     sw = 0
     for gid, g in M.sort_values("frame").groupby("gid"):
         ids = g.yid.values
@@ -94,7 +81,7 @@ def main():
     print(f"IDENTITY    {n_players} true players matched; {sw} ID switches "
           f"({sw / n_players:.1f} per player); YOLO used {M.yid.nunique()} track IDs for them")
 
-    # per-track distance / top speed
+
     rows = []
     trk = tr.set_index(["frame", "id"])
     gtk = gt.set_index(["frame", "gid"])
