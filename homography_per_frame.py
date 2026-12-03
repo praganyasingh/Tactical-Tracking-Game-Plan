@@ -1,24 +1,9 @@
-"""
-Build a per-frame homography (image px -> pitch metres, origin at pitch CENTRE,
-same convention as the GSR ground truth) from the annotated pitch lines.
-
-Method: fit a straight line to each straight pitch line, intersect every
-(vertical-line, horizontal-line) pair -> point correspondences -> RANSAC homography.
-The sign convention of the pitch axes is auto-detected by checking against the
-ground-truth player positions.
-
-Usage:
-    python homography_per_frame.py --labels SoccerNet\\SN-GSR-2025\\valid\\SNGS-021\\Labels-GameState.json --out homographies.json
-"""
 import argparse
 import json
 import os
-
 import cv2
 import numpy as np
 
-# straight pitch lines in centred metres: name -> (axis, value)
-#   ('x', v) means the vertical-in-pitch line x = v ; ('y', v) means y = v
 PITCH_LINES = {
     "Side line top": ("y", -34.0), "Side line bottom": ("y", 34.0),
     "Side line left": ("x", -52.5), "Side line right": ("x", 52.5),
@@ -32,7 +17,7 @@ PITCH_LINES = {
     "Small rect. right main": ("x", 47.0), "Small rect. right top": ("y", -9.16),
     "Small rect. right bottom": ("y", 9.16),
 }
-VARIANTS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]   # (sx, sy) axis sign conventions
+VARIANTS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]  
 
 
 def fit_lines(lines_img, wpx, hpx):
@@ -42,7 +27,7 @@ def fit_lines(lines_img, wpx, hpx):
         if name not in PITCH_LINES or len(pts) < 2:
             continue
         P = np.array([[p["x"] * wpx, p["y"] * hpx] for p in pts], np.float32)
-        if np.ptp(P, axis=0).max() < 40:          # too short to fit reliably
+        if np.ptp(P, axis=0).max() < 40:        
             continue
         vx, vy, x0, y0 = cv2.fitLine(P, cv2.DIST_L2, 0, 0.01, 0.01).ravel()
         out[name] = np.array([vy, -vx, vx * y0 - vy * x0])
@@ -62,14 +47,14 @@ def frame_homography(lines_img, wpx, hpx, variant):
                 continue
             p = p / p[2]
             if not (-0.3 * wpx < p[0] < 1.3 * wpx and -0.3 * hpx < p[1] < 1.3 * hpx):
-                continue                         # too much extrapolation
+                continue                         
             src.append(p[:2])
             dst.append((sx * PITCH_LINES[a][1], sy * PITCH_LINES[b][1]))
     if len(src) < 4:
         return None
     dst_a = np.array(dst)
     if len(set(np.round(dst_a[:, 0], 2))) < 2 or len(set(np.round(dst_a[:, 1], 2))) < 2:
-        return None                              # degenerate (collinear) set
+        return None                              
     H, _ = cv2.findHomography(np.array(src, np.float32), dst_a.astype(np.float32),
                               cv2.RANSAC, 1.5)
     return H
@@ -110,12 +95,10 @@ def main():
 
     lines, people, wpx, hpx, n_frames = load(args.labels)
 
-    # --- pick the axis-sign convention that best matches the ground truth
-    # only frames where a homography can be built at all (sign convention doesn't matter for this)
     pool = [f for f in sorted(lines) if f in people
             and frame_homography(lines[f], wpx, hpx, (1, 1)) is not None]
     print(f"{len(pool)}/{n_frames} frames have enough straight lines for a homography")
-    probe = pool[::max(1, len(pool) // 40)][:40]      # spread over the clip
+    probe = pool[::max(1, len(pool) // 40)][:40]     
     best, best_err = None, np.inf
     for v in VARIANTS:
         errs = []
@@ -132,7 +115,6 @@ def main():
         raise SystemExit("Could not find a usable convention - too few frames with enough lines")
     print("Using convention", best)
 
-    # --- compute all frames
     result, errs = {}, []
     for f in range(n_frames):
         H = frame_homography(lines[f], wpx, hpx, best) if f in lines else None
