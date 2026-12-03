@@ -1,16 +1,3 @@
-"""
-Run the whole project on one SoccerNet-GSR sequence with a single command.
-
-    python run_pipeline.py --seq-root SoccerNet\\SN-GSR-2025\\valid --name SNGS-021
-
-Steps (each skipped if its output already exists; use --force to redo):
-  1 frames -> clip.mp4          5 YOLO tracking + projection -> tracks_yolo.csv, annotated.mp4
-  2 per-frame homography        6 heatmaps / speeds / summary  -> results/
-  3 clean + fill homographies   7 top-down radar video
-  4 homography speed check      8 evaluation vs ground truth
-  9 game plan (strategy.py)     -> results/strategy_report.json
-Everything lands in  <out-root>/<name>/ , which the dashboard (app.py) reads.
-"""
 import argparse
 import json
 import os
@@ -29,7 +16,7 @@ def sc(name):
 def step(title, cmd, log=None, live=False, fatal=True):
     print(f"\n=== {title} ===", flush=True)
     t0 = time.time()
-    if live:                                   # let the progress bar show
+    if live:                                 
         rc = subprocess.run(cmd, cwd=HERE).returncode
     else:
         p = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True)
