@@ -1,11 +1,3 @@
-"""
-Render a top-down 'radar' video: tracked players as coloured dots (by team) with short
-trails, moving over a pitch diagram.
-
-Usage:
-    python make_radar.py --tracks outputs\\SNGS-021\\tracks_yolo.csv ^
-        --summary outputs\\SNGS-021\\results\\player_summary.csv --out outputs\\SNGS-021\\radar.mp4
-"""
 import argparse
 import json
 from collections import defaultdict, deque
@@ -14,9 +6,9 @@ import cv2
 import numpy as np
 import pandas as pd
 
-S, M = 10, 20                                   # pixels per metre, margin
+S, M = 10, 20                                 
 W, H = int(105 * S) + 2 * M, int(68 * S) + 2 * M
-TEAM_COL = {0: (235, 140, 40), 1: (50, 50, 230), -1: (190, 190, 190)}   # BGR
+TEAM_COL = {0: (235, 140, 40), 1: (50, 50, 230), -1: (190, 190, 190)}   
 
 
 def P(x, y):
