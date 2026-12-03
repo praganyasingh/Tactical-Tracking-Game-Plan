@@ -1,14 +1,3 @@
-"""
-Clean the per-frame homographies:
-  1. flag frames whose homography is inconsistent with its temporal neighbours
-     (the camera cannot jump), re-checking until stable,
-  2. fill short gaps by interpolating between the nearest good frames,
-  3. report accuracy vs the ground truth for kept / filled frames.
-
-Usage:
-    python refine_homographies.py --labels SoccerNet\\SN-GSR-2025\\valid\\SNGS-021\\Labels-GameState.json ^
-        --homographies homographies.json --out homographies_clean.json
-"""
 import argparse
 import json
 
@@ -35,11 +24,11 @@ def deviation(f, proj, good, k):
     if len(nb) < 4:
         return None
     t = np.array(nb, float)
-    P = np.stack([proj[g] for g in nb])               # (m, npts, 2)
+    P = np.stack([proj[g] for g in nb])              
     flat = P.reshape(len(nb), -1)
     A = np.stack([np.ones_like(t), t - f], axis=1)
     coef, *_ = np.linalg.lstsq(A, flat, rcond=None)
-    pred = coef[0].reshape(-1, 2)                     # prediction at t = f
+    pred = coef[0].reshape(-1, 2)                   
     return float(np.max(np.linalg.norm(proj[f] - pred, axis=1)))
 
 
@@ -65,7 +54,6 @@ def main():
     G = grid_points(wpx, hpx)
     proj = {f: project(H, G) for f, H in Hs.items() if H is not None}
 
-    # ---- 1. iterative outlier rejection
     good = {f: True for f in proj}
     for it in range(6):
         flagged = []
@@ -77,13 +65,12 @@ def main():
                 flagged.append((d, f))
         if not flagged:
             break
-        # only drop the worst few per pass so one outlier can't take out its neighbours
+        
         flagged.sort(reverse=True)
         for _, f in flagged[:max(1, len(flagged) // 3)]:
             good[f] = False
     rejected = sorted(f for f in proj if not good[f])
 
-    # ---- 2. fill gaps by interpolation
     good_idx = sorted(f for f in proj if good[f])
     status, outH = {}, {}
     for f in range(n):
@@ -101,7 +88,7 @@ def main():
         else:
             status[f], outH[f] = ("rejected" if f in proj else "missing"), None
 
-    # ---- 3. report vs ground truth
+  
     def errs(sel):
         return [hpf.gt_error(outH[f], people[f]) for f in range(n)
                 if status[f] == sel and f in people and outH[f] is not None]
@@ -115,7 +102,6 @@ def main():
     usable = cnt["good"] + cnt["filled"]
     print(f"  usable frames: {usable} ({100 * usable / n:.0f}%)")
 
-    # longest runs with no homography
     runs, start = [], None
     for f in range(n + 1):
         none = f < n and outH[f] is None
