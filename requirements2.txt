@@ -1,0 +1,14 @@
+ultralytics>=8.3
+opencv-python>=4.9
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+tqdm
+# optional: DeepSORT-style tracker with appearance embeddings
+# deep-sort-realtime
+# optional: ready-made pitch drawing / football viz
+# mplsoccer
+# optional: pitch keypoint detection (automatic homography)
+# roboflow

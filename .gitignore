@@ -1,0 +1,11 @@
+SoccerNet/
+outputs/
+*.pt
+*.mp4
+*.zip
+__pycache__/
+venv/
+.venv/
+*.avi
+runs/
+results_yolo/

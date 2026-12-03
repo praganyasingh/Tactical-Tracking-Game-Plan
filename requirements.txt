@@ -1,0 +1,14 @@
+# core pipeline
+ultralytics>=8.3
+opencv-python>=4.9
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+tqdm
+# dataset download
+huggingface_hub
+# dashboard + browser-playable video
+streamlit>=1.30
+imageio-ffmpeg
