@@ -1,12 +1,5 @@
-"""
-Diagnostic: how many usable pitch lines does each frame have?
-Put in the same folder as homography_per_frame.py.
-
-    python diag_lines.py --labels SoccerNet\\SN-GSR-2025\\valid\\SNGS-021\\Labels-GameState.json
-"""
 import argparse
 from collections import Counter
-
 import homography_per_frame as h
 
 ap = argparse.ArgumentParser()
