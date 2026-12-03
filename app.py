@@ -1,10 +1,3 @@
-"""
-Dashboard for the Tactical Tracking & Game Plan project.
-
-    streamlit run app.py
-
-Reads the folders written by run_pipeline.py  (outputs/<sequence>/ ).
-"""
 import html
 import json
 import os
@@ -17,7 +10,6 @@ import streamlit as st
 st.set_page_config(page_title="Tactical Tracking & Game Plan", page_icon="⚽", layout="wide")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# ------------------------------------------------------------------ look and feel
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -79,8 +71,6 @@ def kpi(col, value, label):
     col.markdown(f'<div class="kpi"><div class="v">{esc(value)}</div><div class="l">{esc(label)}</div></div>',
                  unsafe_allow_html=True)
 
-
-# ------------------------------------------------------------------ sidebar
 st.sidebar.markdown("### ⚽ Tactical Tracker")
 root = st.sidebar.text_input("Outputs folder", "outputs")
 root_abs = root if os.path.isabs(root) else os.path.join(HERE, root)
@@ -94,7 +84,6 @@ my_team = 0 if my_team == "Team 0" else 1
 st.sidebar.markdown("---")
 st.sidebar.caption("Run a new sequence from the **Run pipeline** tab.")
 
-# ------------------------------------------------------------------ hero
 st.markdown(f"""
 <div class="hero">
   <h1>Tactical Tracking &amp; Game Plan</h1>
@@ -154,7 +143,7 @@ if seq is None:
 else:
     summ = pd.read_csv(p("results", "player_summary.csv"))
 
-    # ------------------------------------------------------------ overview
+ 
     with t_over:
         c = st.columns(4)
         kpi(c[0], len(summ), "Tracked players")
@@ -182,7 +171,6 @@ else:
             if not shown:
                 st.caption("No camera reports found.")
 
-    # ----------------------------------------------------------- game plan
     with t_plan:
         rep_path = p("results", "strategy_report.json")
         if not os.path.exists(rep_path):
@@ -279,7 +267,6 @@ else:
                     rc = run_live([sys.executable, os.path.join(HERE, "strategy.py"), "--out-dir", p()], box)
                     st.success("Done. Reload the page.") if rc == 0 else st.error(f"Failed (exit code {rc}).")
 
-    # ------------------------------------------------------- video & radar
     with t_vid:
         a, b = st.columns(2)
         for col, title, base in ((a, "Annotated detections", "annotated"), (b, "Top-down radar", "radar")):
@@ -294,7 +281,6 @@ else:
                 else:
                     st.caption("Not available.")
 
-    # ------------------------------------------------------------ heatmaps
     with t_team:
         st.markdown("#### Team heatmaps")
         st.caption("Where each team spent its time (blurred 2-D occupancy, normalised per team).")
@@ -303,7 +289,6 @@ else:
         for col, f in zip(cols, imgs):
             col.image(p("results", f), caption=f.replace("heatmap_", "").replace(".png", "").replace("_", " ").title())
 
-    # ------------------------------------------------------------- players
     with t_play:
         label = lambda r: f"#{r.id}  (team {r.team}, {r.distance_m:.0f} m)"
         rows = list(summ.sort_values("distance_m", ascending=False).itertuples())
@@ -324,12 +309,11 @@ else:
         st.caption("Track IDs can split when the tracker loses a player, so one real player may appear "
                    "under several IDs.")
 
-    # ---------------------------------------------------------------- data
     with t_data:
         st.dataframe(summ)
         st.download_button("Download player_summary.csv", summ.to_csv(index=False), "player_summary.csv")
 
-# -------------------------------------------------------------- run pipeline
+
 with t_run:
     st.markdown("#### Run the pipeline on a SoccerNet-GSR sequence")
     st.caption("This can take 15-30 minutes on a CPU.")
